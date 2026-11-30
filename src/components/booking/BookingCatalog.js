@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
   Building2, Utensils, Compass, Star, MapPin, Calendar, Filter,
-  CheckCircle2, ShieldCheck, Clock, Layers, Database,
+  ShieldCheck, Clock, Layers, Database,
 } from 'lucide-react';
+import { checkAvailableSeats, createReservation } from '../../app/reservar/actions';
 
 const CATEGORIES = [
   { id: 'all', label: 'Todo', Icon: Layers },
@@ -46,19 +47,28 @@ function ListingImage({ item }) {
   );
 }
 
-export default function BookingCatalog({ items, category, destination, errorMessage }) {
+export default function BookingCatalog({ items, category, destination, errorMessage, bookingError }) {
   const [selectedItem, setSelectedItem] = useState(null);
-  const [bookingConfirmed, setBookingConfirmed] = useState(false);
-
+  const [bookingDate, setBookingDate] = useState('');
+  const [partySize, setPartySize] = useState(1);
+  const [availability, setAvailability] = useState(null);
   function selectItem(item) {
     setSelectedItem(item);
-    setBookingConfirmed(false);
+    setBookingDate('');
+    setPartySize(1);
+    setAvailability(null);
   }
 
-  function changeBooking(e) {
-    e.preventDefault();
-    setBookingConfirmed(true);
-  }
+  useEffect(() => {
+    let active = true;
+    setAvailability(null);
+    if (selectedItem && bookingDate) {
+      checkAvailableSeats(selectedItem.id, bookingDate, partySize).then((result) => {
+        if (active) setAvailability(result);
+      });
+    }
+    return () => { active = false; };
+  }, [selectedItem, bookingDate, partySize]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -99,6 +109,11 @@ export default function BookingCatalog({ items, category, destination, errorMess
           {errorMessage && (
             <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
               {errorMessage}
+            </div>
+          )}
+          {bookingError && (
+            <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800">
+              {bookingError === 'sin-cupo' ? 'No quedan suficientes asientos para esa fecha y cantidad. Elige otra fecha o reduce el grupo.' : 'No pudimos registrar la reserva. Inicia sesión y vuelve a intentarlo.'}
             </div>
           )}
 
@@ -156,23 +171,8 @@ export default function BookingCatalog({ items, category, destination, errorMess
             </h3>
 
             {selectedItem ? (
-              bookingConfirmed ? (
-                <div className="space-y-6 py-4 text-center">
-                  <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-inner">
-                    <CheckCircle2 className="w-10 h-10" />
-                  </div>
-                  <div className="space-y-2">
-                    <h4 className="font-extrabold text-xl text-slate-900">¡Simulación completada!</h4>
-                    <p className="text-sm text-slate-600">
-                      Esta es una vista previa para <span className="font-bold text-slate-900">{selectedItem.name}</span>. No se guardó ninguna reserva.
-                    </p>
-                  </div>
-                  <button onClick={() => setBookingConfirmed(false)} className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-3 rounded-xl text-sm transition-colors">
-                    Hacer otra simulación
-                  </button>
-                </div>
-              ) : (
-                <form onSubmit={changeBooking} className="space-y-4">
+                <form action={createReservation} className="space-y-4">
+                  <input type="hidden" name="bookable_item_id" value={selectedItem.id} />
                   <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-100 space-y-1">
                     <span className="text-xs font-bold text-blue-600 uppercase tracking-wider">{selectedItem.tag}</span>
                     <h4 className="font-bold text-slate-900 text-base">{selectedItem.name}</h4>
@@ -182,16 +182,21 @@ export default function BookingCatalog({ items, category, destination, errorMess
                   <div className="space-y-3 pt-2">
                     <div>
                       <label htmlFor="booking-date" className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Fecha seleccionada</label>
-                      <input id="booking-date" type="date" required className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                      <input id="booking-date" name="booking_date" type="date" required value={bookingDate} onChange={(event) => setBookingDate(event.target.value)} min={new Date().toISOString().slice(0, 10)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
                     </div>
                     <div>
                       <label htmlFor="booking-people" className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Personas (máximo {selectedItem.capacity})</label>
-                      <select id="booking-people" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+                      <select id="booking-people" name="party_size" value={partySize} onChange={(event) => setPartySize(Number(event.target.value))} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
                         {Array.from({ length: Math.min(selectedItem.capacity, 8) }, (_, index) => (
                           <option key={index + 1} value={index + 1}>{index + 1} {index === 0 ? 'persona' : 'personas'}</option>
                         ))}
                       </select>
                     </div>
+                    {bookingDate && (
+                      <p aria-live="polite" className={`text-sm font-semibold ${availability?.available === 0 || availability?.enough === false ? 'text-red-600' : 'text-emerald-700'}`}>
+                        {availability?.available == null ? 'Consultando asientos disponibles…' : availability.available === 0 ? 'Agotado para esta fecha' : `${availability.available} ${availability.available === 1 ? 'asiento disponible' : 'asientos disponibles'}`}
+                      </p>
+                    )}
                     <div className="bg-slate-50 p-3 rounded-xl space-y-2 text-sm">
                       <div className="flex justify-between text-slate-600">
                         <span>Tarifa base</span>
@@ -208,14 +213,13 @@ export default function BookingCatalog({ items, category, destination, errorMess
                     </div>
                   </div>
 
-                  <button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center justify-center gap-2">
-                    <ShieldCheck className="w-5 h-5" /> Simular Reserva
+                  <button type="submit" disabled={availability?.enough === false} className="w-full bg-blue-600 hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-400 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center justify-center gap-2">
+                    <ShieldCheck className="w-5 h-5" /> Confirmar reserva
                   </button>
                   <p className="text-[11px] text-center text-slate-400">
-                    No se guardará la reserva ni se realizará ningún cargo.
+                    La reserva quedará asociada a tu cuenta. No se realizará ningún cargo.
                   </p>
                 </form>
-              )
             ) : (
               <div className="text-center py-12 space-y-3">
                 <div className="w-12 h-12 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto">

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Settings, UserRound } from 'lucide-react';
+import { ClipboardList, Settings, UserRound } from 'lucide-react';
 import { signOut } from '../../app/auth/signin/actions';
 
 export default function AccountMenu({ user, mobile = false }) {
@@ -20,6 +20,9 @@ export default function AccountMenu({ user, mobile = false }) {
         {user ? (
           <>
             <p className="truncate px-3 py-2 text-xs text-slate-500">Sesión iniciada como<br /><span className="font-semibold text-slate-800">{user.email}</span></p>
+            <Link href="/mis-pedidos" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+              <ClipboardList className="h-4 w-4" aria-hidden="true" /> Mis pedidos
+            </Link>
             <Link href="/settings" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
               <Settings className="h-4 w-4" aria-hidden="true" /> Ajustes
             </Link>

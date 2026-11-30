@@ -34,6 +34,7 @@ before(async () => {
   `);
   await database.exec(await readFile(new URL('../migrations/20261125194910_initial_reservaya_schema.sql', import.meta.url), 'utf8'));
   await database.exec(await readFile(new URL('../migrations/20261125200641_backfill_reservaya_profiles.sql', import.meta.url), 'utf8'));
+  await database.exec(await readFile(new URL('../migrations/20261130014219_customer_orders.sql', import.meta.url), 'utf8'));
   await database.exec(await readFile(new URL('../seed.sql', import.meta.url), 'utf8'));
 });
 
@@ -115,6 +116,28 @@ test('un restaurante calcula su hora de fin desde la duración', async () => {
 
   assert.equal(Date.parse(result.rows[0].ends_at) - Date.parse(result.rows[0].starts_at), 120 * 60 * 1000);
   assert.equal(result.rows[0].total_price, '0.00');
+});
+
+test('las reservas solapadas comparten capacidad y se liberan al cancelarse', async () => {
+  await authenticate(customerA);
+  const first = await database.query(`
+    insert into public.reservations (customer_id, bookable_item_id, starts_at, party_size)
+    values ($1, $2, '2027-07-15T12:00:00Z', 3) returning id
+  `, [customerA, restaurantItem]);
+  await authenticate(customerB);
+  await assert.rejects(database.query(`
+    insert into public.reservations (customer_id, bookable_item_id, starts_at, party_size)
+    values ($1, $2, '2027-07-15T12:30:00Z', 2)
+  `, [customerB, restaurantItem]), /asientos disponibles/);
+  await asAdministrator();
+  await database.query("update public.reservations set status = 'cancelled' where id = $1", [first.rows[0].id]);
+  await authenticate(customerB);
+  const available = await database.query(`
+    select public.get_available_seats($1, '2027-07-15T12:30:00Z', '2027-07-15T14:30:00Z') as seats
+  `, [restaurantItem]);
+  assert.equal(available.rows[0].seats, 4);
+  await asAdministrator();
+  await database.query('delete from public.reservations where id = $1', [first.rows[0].id]);
 });
 
 test('RLS permite el catálogo público y aísla las reservas por cliente', async () => {
