@@ -6,6 +6,10 @@ import { createClient } from '../../../lib/supabase/server';
 export async function signIn(formData) {
   const email = String(formData.get('email') || '').trim();
   const password = String(formData.get('password') || '');
+  const requestedNext = String(formData.get('next') || '');
+  const next = requestedNext.startsWith('/') && !requestedNext.startsWith('//') && !requestedNext.includes('\\')
+    ? requestedNext
+    : '/';
 
   if (!email || !password) {
     redirect('/auth/signin?error=missing-fields');
@@ -23,7 +27,7 @@ export async function signIn(formData) {
     redirect('/auth/signin?error=configuration');
   }
 
-  redirect('/');
+  redirect(next);
 }
 
 export async function signUp(formData) {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
@@ -48,6 +49,7 @@ function ListingImage({ item }) {
 }
 
 export default function BookingCatalog({ items, category, destination, errorMessage, bookingError }) {
+  const router = useRouter();
   const [selectedItem, setSelectedItem] = useState(null);
   const [bookingDate, setBookingDate] = useState('');
   const [partySize, setPartySize] = useState(1);
@@ -102,11 +104,18 @@ export default function BookingCatalog({ items, category, destination, errorMess
     setAvailability(null);
     if (selectedItem && bookingDate) {
       checkAvailableSeats(selectedItem.id, bookingDate, partySize).then((result) => {
+        if (result.error === 'sign-in-required') {
+          const returnTo = `${window.location.pathname}${window.location.search}`;
+          router.push(`/auth/signin?next=${encodeURIComponent(returnTo)}`);
+          return;
+        }
         if (active) setAvailability(result);
+      }).catch(() => {
+        if (active) setAvailability({ available: null, error: 'availability-unavailable' });
       });
     }
     return () => { active = false; };
-  }, [selectedItem, bookingDate, partySize]);
+  }, [selectedItem, bookingDate, partySize, router]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">

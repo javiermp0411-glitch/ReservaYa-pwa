@@ -39,6 +39,9 @@ export default async function SignInPage({ searchParams }) {
         )}
 
         <form action={signIn} className="space-y-4">
+          {params?.next?.startsWith('/') && !params.next.startsWith('//') && (
+            <input type="hidden" name="next" value={params.next} />
+          )}
           <div>
             <label htmlFor="email" className="block text-sm font-semibold text-slate-700 mb-1">Correo electrónico</label>
             <input id="email" name="email" type="email" autoComplete="email" required className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />

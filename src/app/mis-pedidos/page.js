@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { CalendarDays, ClipboardList } from 'lucide-react';
 import { createClient } from '../../lib/supabase/server';
+import { cancelReservation } from './actions';
 
 const STATUS = {
   pending: 'Pendiente',
@@ -27,6 +28,9 @@ export default async function MyOrdersPage({ searchParams }) {
       <h1 className="text-3xl font-black text-slate-900">Mis pedidos</h1>
       <p className="mt-2 text-slate-500">Tus reservas y servicios asociados a esta cuenta.</p>
       {params?.confirmada && <p role="status" className="mt-5 rounded-xl bg-emerald-50 p-4 text-emerald-800">¡Reserva registrada! Puedes consultar aquí su estado.</p>}
+      {params?.cancelada && <p role="status" className="mt-5 rounded-xl bg-emerald-50 p-4 text-emerald-800">La reserva se canceló correctamente y sus asientos volvieron a estar disponibles.</p>}
+      {params?.error === 'cancelacion' && <p role="alert" className="mt-5 rounded-xl bg-red-50 p-4 text-red-700">No se pudo cancelar la reserva. Inténtalo de nuevo.</p>}
+      {params?.error === 'no-cancelable' && <p role="alert" className="mt-5 rounded-xl bg-amber-50 p-4 text-amber-800">Esta reserva ya no se puede cancelar porque ya comenzó, ya fue cancelada o no pertenece a tu cuenta.</p>}
       {error && <p role="alert" className="mt-5 rounded-xl bg-red-50 p-4 text-red-700">No fue posible cargar tus pedidos.</p>}
       {!error && !orders?.length && (
         <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-10 text-center">
@@ -39,6 +43,8 @@ export default async function MyOrdersPage({ searchParams }) {
         {orders?.map((order) => {
           const offer = Array.isArray(order.bookable_items) ? order.bookable_items[0] : order.bookable_items;
           const establishment = Array.isArray(offer?.establishments) ? offer.establishments[0] : offer?.establishments;
+          const canCancel = ['pending', 'confirmed'].includes(order.status)
+            && new Date(order.starts_at) > new Date();
           return (
             <article key={order.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -50,6 +56,17 @@ export default async function MyOrdersPage({ searchParams }) {
                 <span>{order.party_size} {order.party_size === 1 ? 'persona' : 'personas'}</span>
                 <strong className="text-slate-900">{new Intl.NumberFormat('es-MX', { style: 'currency', currency: order.currency.trim() }).format(order.total_price)}</strong>
               </div>
+              {canCancel && (
+                <form action={cancelReservation} className="mt-4 border-t border-slate-100 pt-4">
+                  <input type="hidden" name="reservation_id" value={order.id} />
+                  <button
+                    type="submit"
+                    className="rounded-xl border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-500"
+                  >
+                    Cancelar reserva
+                  </button>
+                </form>
+              )}
             </article>
           );
         })}
