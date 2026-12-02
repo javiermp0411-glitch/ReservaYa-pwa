@@ -242,7 +242,15 @@ export default function BookingCatalog({ items, category, destination, errorMess
                     </div>
                     {bookingDate && (
                       <p aria-live="polite" className={`text-sm font-semibold ${availability?.available === 0 || availability?.enough === false ? 'text-red-600' : 'text-emerald-700'}`}>
-                        {availability?.available == null ? 'Consultando asientos disponibles…' : availability.available === 0 ? 'Agotado para esta fecha' : `${availability.available} ${availability.available === 1 ? 'asiento disponible' : 'asientos disponibles'}`}
+                        {availability?.error === 'sign-in-required'
+                          ? 'Inicia sesión para consultar los asientos disponibles.'
+                          : availability?.error
+                            ? 'No pudimos consultar los asientos. Verifica tu conexión e inténtalo de nuevo.'
+                            : availability?.available == null
+                              ? 'Consultando asientos disponibles…'
+                              : availability.available === 0
+                                ? 'Agotado para esta fecha'
+                                : `${availability.available} ${availability.available === 1 ? 'asiento disponible' : 'asientos disponibles'}`}
                       </p>
                     )}
                     <div className="bg-slate-50 p-3 rounded-xl space-y-2 text-sm">
@@ -261,7 +269,7 @@ export default function BookingCatalog({ items, category, destination, errorMess
                     </div>
                   </div>
 
-                  <button type="submit" disabled={availability?.enough === false} className="w-full bg-blue-600 hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-400 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center justify-center gap-2">
+                  <button type="submit" disabled={!availability || availability.error || availability.enough === false} className="w-full bg-blue-600 hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-400 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center justify-center gap-2">
                     <ShieldCheck className="w-5 h-5" /> Confirmar reserva
                   </button>
                   <p className="text-[11px] text-center text-slate-400">
