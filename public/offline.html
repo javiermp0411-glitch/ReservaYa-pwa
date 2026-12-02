@@ -44,9 +44,18 @@
         <h2>Catálogo guardado</h2>
         <div id="saved-catalog" class="muted">Buscando datos guardados…</div>
       </section>
+      <section class="catalog" aria-live="polite">
+        <h2>Solicitud pendiente</h2>
+        <div id="pending-booking" class="muted">No hay solicitudes pendientes guardadas.</div>
+        <p id="resume-message" class="muted">Cuando vuelva la conexión, podrás revisar la disponibilidad y enviar tu solicitud.</p>
+        <p><a id="resume-booking" href="/reservar?category=all" hidden>Volver a ReservaYa para verificar y enviar</a></p>
+      </section>
     </main>
     <script>
       const container = document.getElementById('saved-catalog');
+      const pendingContainer = document.getElementById('pending-booking');
+      const resumeLink = document.getElementById('resume-booking');
+      const resumeMessage = document.getElementById('resume-message');
       try {
         const entries = Object.keys(localStorage)
           .filter((key) => key.startsWith('reservaya-catalog-v1:'))
@@ -80,6 +89,21 @@
             container.append(card);
           });
         }
+
+        const pending = JSON.parse(localStorage.getItem('reservaya-pending-booking-v1') || 'null');
+        if (pending?.id) {
+          pendingContainer.textContent = `${pending.offerName || pending.itemName} · ${pending.date} · ${pending.partySize} ${pending.partySize === 1 ? 'persona' : 'personas'}. Aún no está confirmada ni bloquea asientos.`;
+          resumeLink.href = `/reservar?category=${encodeURIComponent(pending.category || 'all')}`;
+        }
+
+        function updateConnectionState() {
+          resumeLink.hidden = !navigator.onLine || !pending?.id;
+          resumeMessage.textContent = navigator.onLine && pending?.id
+            ? 'Ya hay conexión. Revisa la disponibilidad actual antes de enviar la solicitud.'
+            : 'Cuando vuelva la conexión, podrás revisar la disponibilidad y enviar tu solicitud.';
+        }
+        window.addEventListener('online', updateConnectionState);
+        updateConnectionState();
       } catch {
         container.textContent = 'No se pudo leer el catálogo guardado en este dispositivo.';
       }

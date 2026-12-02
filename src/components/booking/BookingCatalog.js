@@ -22,6 +22,7 @@ const TITLES = {
   restaurants: 'Servicios',
   experiences: 'Experiencias',
 };
+const PENDING_BOOKING_KEY = 'reservaya-pending-booking-v1';
 
 function CategoryIcon({ category }) {
   const Icon = category === 'hotels' ? Building2 : category === 'restaurants' ? Utensils : Compass;
@@ -56,6 +57,8 @@ export default function BookingCatalog({ items, category, destination, errorMess
   const [availability, setAvailability] = useState(null);
   const [isOnline, setIsOnline] = useState(true);
   const [cachedItems, setCachedItems] = useState(null);
+  const [pendingBooking, setPendingBooking] = useState(null);
+  const [pendingBookingMessage, setPendingBookingMessage] = useState('');
   const catalogKey = `reservaya-catalog-v1:${category}:${destination.trim().toLowerCase()}`;
   const displayedItems = errorMessage && cachedItems ? cachedItems : items;
   const isShowingCachedCatalog = Boolean(errorMessage && cachedItems);
@@ -69,6 +72,19 @@ export default function BookingCatalog({ items, category, destination, errorMess
       window.removeEventListener('online', updateOnlineStatus);
       window.removeEventListener('offline', updateOnlineStatus);
     };
+  }, []);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(PENDING_BOOKING_KEY);
+      if (!saved) return;
+      const parsed = JSON.parse(saved);
+      if (parsed?.id && parsed?.itemId && parsed?.date && Number.isInteger(parsed?.partySize)) {
+        setPendingBooking(parsed);
+      }
+    } catch {
+      localStorage.removeItem(PENDING_BOOKING_KEY);
+    }
   }, []);
 
   useEffect(() => {
@@ -99,10 +115,54 @@ export default function BookingCatalog({ items, category, destination, errorMess
     setAvailability(null);
   }
 
+  function saveOfflineBooking(event) {
+    event.preventDefault();
+    if (isOnline || !selectedItem || !bookingDate) return;
+
+    if (pendingBooking) {
+      setPendingBookingMessage('Ya tienes una solicitud pendiente. Envíala cuando vuelvas a tener conexión o descártala antes de guardar otra.');
+      return;
+    }
+
+    const request = {
+      id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      itemId: selectedItem.id,
+      itemName: selectedItem.name,
+      offerName: selectedItem.offerName,
+      location: selectedItem.location,
+      price: selectedItem.price,
+      category,
+      date: bookingDate,
+      partySize,
+      savedAt: new Date().toISOString(),
+    };
+
+    try {
+      localStorage.setItem(PENDING_BOOKING_KEY, JSON.stringify(request));
+      setPendingBooking(request);
+      setPendingBookingMessage('');
+      setSelectedItem(null);
+      setBookingDate('');
+      setAvailability(null);
+    } catch {
+      setPendingBookingMessage('No se pudo guardar la solicitud en este dispositivo. Revisa el espacio de almacenamiento del navegador.');
+    }
+  }
+
+  function discardPendingBooking() {
+    localStorage.removeItem(PENDING_BOOKING_KEY);
+    setPendingBooking(null);
+    setPendingBookingMessage('');
+  }
+
   useEffect(() => {
     let active = true;
     setAvailability(null);
     if (selectedItem && bookingDate) {
+      if (!isOnline) {
+        setAvailability({ available: null, error: 'offline' });
+        return () => { active = false; };
+      }
       checkAvailableSeats(selectedItem.id, bookingDate, partySize).then((result) => {
         if (result.error === 'sign-in-required') {
           const returnTo = `${window.location.pathname}${window.location.search}`;
@@ -115,7 +175,7 @@ export default function BookingCatalog({ items, category, destination, errorMess
       });
     }
     return () => { active = false; };
-  }, [selectedItem, bookingDate, partySize, router]);
+  }, [selectedItem, bookingDate, partySize, isOnline, router]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -144,6 +204,42 @@ export default function BookingCatalog({ items, category, destination, errorMess
           ))}
         </div>
       </div>
+
+      {pendingBooking && (
+        <section className="rounded-2xl border border-amber-300 bg-amber-50 p-5" aria-live="polite">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-bold text-amber-950">Solicitud guardada en este dispositivo · Pendiente de envío</p>
+              <p className="mt-1 text-sm text-amber-900">
+                {pendingBooking.offerName || pendingBooking.itemName} · {pendingBooking.date} · {pendingBooking.partySize} {pendingBooking.partySize === 1 ? 'persona' : 'personas'}
+              </p>
+              <p className="mt-1 text-xs text-amber-800">
+                {isOnline
+                  ? 'Ya hay conexión. Al continuar, se comprobará la disponibilidad actual antes de enviar la solicitud.'
+                  : 'No se han apartado asientos. La disponibilidad se comprobará cuando vuelvas a tener conexión.'}
+              </p>
+              {pendingBookingMessage && <p role="alert" className="mt-2 text-sm font-medium text-red-700">{pendingBookingMessage}</p>}
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {isOnline && (
+                <form action={createReservation}>
+                  <input type="hidden" name="bookable_item_id" value={pendingBooking.itemId} />
+                  <input type="hidden" name="booking_date" value={pendingBooking.date} />
+                  <input type="hidden" name="party_size" value={pendingBooking.partySize} />
+                  <input type="hidden" name="catalog_category" value={pendingBooking.category || category} />
+                  <input type="hidden" name="pending_booking_id" value={pendingBooking.id} />
+                  <button type="submit" className="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2">
+                    Verificar disponibilidad y enviar
+                  </button>
+                </form>
+              )}
+              <button type="button" onClick={discardPendingBooking} className="rounded-xl border border-amber-400 px-4 py-2.5 text-sm font-semibold text-amber-950 hover:bg-amber-100">
+                Descartar
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-4">
@@ -223,13 +319,41 @@ export default function BookingCatalog({ items, category, destination, errorMess
               <Calendar className="w-5 h-5 text-blue-600" /> Resumen de Reserva
             </h3>
 
-            {selectedItem && (!isOnline || isShowingCachedCatalog) ? (
+            {selectedItem && !isOnline ? (
+              <form onSubmit={saveOfflineBooking} className="space-y-4">
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                  Puedes guardar esta solicitud en el dispositivo y enviarla cuando vuelva la conexión. No se apartarán asientos hasta confirmarla online.
+                </div>
+                {pendingBookingMessage && <p role="alert" className="text-sm text-red-700">{pendingBookingMessage}</p>}
+                <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-100 space-y-1">
+                  <span className="text-xs font-bold text-blue-600 uppercase tracking-wider">{selectedItem.tag}</span>
+                  <h4 className="font-bold text-slate-900 text-base">{selectedItem.name}</h4>
+                  <p className="text-xs text-slate-500">{selectedItem.offerName} · {selectedItem.location}</p>
+                </div>
+                <div>
+                  <label htmlFor="offline-booking-date" className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Fecha solicitada</label>
+                  <input id="offline-booking-date" type="date" required value={bookingDate} onChange={(event) => setBookingDate(event.target.value)} min={new Date().toISOString().slice(0, 10)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                </div>
+                <div>
+                  <label htmlFor="offline-booking-party-size" className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Personas (máximo {selectedItem.capacity})</label>
+                  <select id="offline-booking-party-size" value={partySize} onChange={(event) => setPartySize(Number(event.target.value))} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+                    {Array.from({ length: Math.min(selectedItem.capacity, 8) }, (_, index) => (
+                      <option key={index + 1} value={index + 1}>{index + 1} {index === 0 ? 'persona' : 'personas'}</option>
+                    ))}
+                  </select>
+                </div>
+                <button type="submit" disabled={Boolean(pendingBooking)} className="w-full rounded-xl bg-amber-600 px-4 py-3 font-bold text-white hover:bg-amber-700 disabled:cursor-not-allowed disabled:bg-slate-400">
+                  Guardar solicitud pendiente
+                </button>
+              </form>
+            ) : selectedItem && isShowingCachedCatalog ? (
               <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
                 Puedes consultar este elemento guardado, pero necesitas datos actuales y conexión para verificar disponibilidad y completar una reserva.
               </div>
             ) : selectedItem ? (
                 <form action={createReservation} className="space-y-4">
                   <input type="hidden" name="bookable_item_id" value={selectedItem.id} />
+                  <input type="hidden" name="catalog_category" value={category} />
                   <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-100 space-y-1">
                     <span className="text-xs font-bold text-blue-600 uppercase tracking-wider">{selectedItem.tag}</span>
                     <h4 className="font-bold text-slate-900 text-base">{selectedItem.name}</h4>

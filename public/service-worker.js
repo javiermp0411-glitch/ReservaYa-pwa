@@ -1,4 +1,4 @@
-const CACHE_NAME = 'reservaya-shell-v2';
+const CACHE_NAME = 'reservaya-shell-v3';
 const OFFLINE_URL = '/offline.html';
 const APP_SHELL = [
   OFFLINE_URL,

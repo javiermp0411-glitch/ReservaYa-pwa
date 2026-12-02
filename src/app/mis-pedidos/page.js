@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { CalendarDays, ClipboardList } from 'lucide-react';
 import { createClient } from '../../lib/supabase/server';
 import { cancelReservation } from './actions';
+import ClearPendingBooking from '../../components/booking/ClearPendingBooking';
 
 const STATUS = {
   pending: 'Pendiente',
@@ -25,6 +26,7 @@ export default async function MyOrdersPage({ searchParams }) {
 
   return (
     <section className="max-w-4xl mx-auto px-4 py-10">
+      {params?.pending_booking_id && <ClearPendingBooking requestId={params.pending_booking_id} />}
       <h1 className="text-3xl font-black text-slate-900">Mis pedidos</h1>
       <p className="mt-2 text-slate-500">Tus reservas y servicios asociados a esta cuenta.</p>
       {params?.confirmada && <p role="status" className="mt-5 rounded-xl bg-emerald-50 p-4 text-emerald-800">¡Reserva registrada! Puedes consultar aquí su estado.</p>}

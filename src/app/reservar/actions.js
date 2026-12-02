@@ -6,13 +6,20 @@ import { createClient } from '../../lib/supabase/server';
 export async function createReservation(formData) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect('/auth/signin');
+  const categories = ['all', 'hotels', 'restaurants', 'experiences'];
+  const requestedCategory = String(formData.get('catalog_category') || '');
+  const category = categories.includes(requestedCategory) ? requestedCategory : 'hotels';
+  if (!user) {
+    const returnTo = `/reservar?category=${category}`;
+    redirect(`/auth/signin?next=${encodeURIComponent(returnTo)}`);
+  }
 
   const itemId = String(formData.get('bookable_item_id') || '');
   const date = String(formData.get('booking_date') || '');
   const partySize = Number(formData.get('party_size'));
+  const pendingBookingId = String(formData.get('pending_booking_id') || '');
   if (!itemId || !date || !Number.isInteger(partySize) || partySize < 1) {
-    redirect('/reservar?error=datos');
+    redirect(`/reservar?category=${category}&error=datos`);
   }
 
   const { error } = await supabase.from('reservations').insert({
@@ -24,9 +31,12 @@ export async function createReservation(formData) {
   });
   if (error) {
     const message = error.message?.includes('asientos disponibles') ? 'sin-cupo' : 'reserva';
-    redirect(`/reservar?error=${message}`);
+    redirect(`/reservar?category=${category}&error=${message}`);
   }
-  redirect('/mis-pedidos?confirmada=1');
+  const pendingQuery = pendingBookingId
+    ? `&pending_booking_id=${encodeURIComponent(pendingBookingId)}`
+    : '';
+  redirect(`/mis-pedidos?confirmada=1${pendingQuery}`);
 }
 
 export async function checkAvailableSeats(itemId, date, partySize, durationMinutes) {
