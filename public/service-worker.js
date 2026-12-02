@@ -1,10 +1,17 @@
-const CACHE_NAME = 'reservaya-shell-v3';
+const CACHE_NAME = 'reservaya-shell-v5';
 const OFFLINE_URL = '/offline.html';
+const OFFLINE_DOCUMENTS = [
+  { route: '/centro-de-ayuda', copy: '/offline-docs/centro-de-ayuda.html' },
+  { route: '/politica-de-cancelacion', copy: '/offline-docs/politica-de-cancelacion.html' },
+  { route: '/terminos-y-condiciones', copy: '/offline-docs/terminos-y-condiciones.html' },
+];
 const APP_SHELL = [
   OFFLINE_URL,
   '/manifest.json',
   '/icons/icon-192x192.png',
   '/icons/icon-512x512.png',
+  '/offline-docs/info.css',
+  ...OFFLINE_DOCUMENTS.map(({ copy }) => copy),
 ];
 
 self.addEventListener('install', (event) => {
@@ -38,6 +45,17 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/auth/') ||
     url.pathname.startsWith('/_next/data/')
   ) {
+    return;
+  }
+
+  const offlineDocument = OFFLINE_DOCUMENTS.find(({ route }) => route === url.pathname);
+  if (request.mode === 'navigate' && offlineDocument) {
+    event.respondWith(
+      fetch(request).catch(async () => {
+        const cache = await caches.open(CACHE_NAME);
+        return (await cache.match(offlineDocument.copy)) || Response.error();
+      }),
+    );
     return;
   }
 

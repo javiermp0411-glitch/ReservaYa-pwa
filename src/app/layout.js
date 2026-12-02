@@ -71,8 +71,8 @@ export default async function RootLayout({ children }) {
         </main>
 
         {/* Desktop Footer */}
-        <footer className="hidden md:block bg-slate-900 text-slate-400 py-12 border-t border-slate-800">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-4 gap-8">
+        <footer className="bg-slate-900 text-slate-400 py-12 border-t border-slate-800">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-8">
             <div>
               <div className="flex items-center gap-2 mb-4">
                 <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-lg">
@@ -96,17 +96,10 @@ export default async function RootLayout({ children }) {
             <div>
               <h4 className="text-white font-semibold mb-3 text-sm">Soporte</h4>
               <ul className="space-y-2 text-sm">
-                <li><a href="#" className="hover:text-white transition-colors">Centro de Ayuda</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Política de Cancelación</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Términos y Condiciones</a></li>
+                <li><Link href="/centro-de-ayuda" className="hover:text-white transition-colors">Centro de Ayuda</Link></li>
+                <li><Link href="/politica-de-cancelacion" className="hover:text-white transition-colors">Política de Cancelación</Link></li>
+                <li><Link href="/terminos-y-condiciones" className="hover:text-white transition-colors">Términos y Condiciones</Link></li>
               </ul>
-            </div>
-            <div>
-              <h4 className="text-white font-semibold mb-3 text-sm">App Móvil PWA</h4>
-              <p className="text-sm text-slate-400 mb-3">Instala ReservaYa en tu dispositivo para acceder sin conexión y recibir notificaciones en tiempo real.</p>
-              <button className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs rounded-lg transition-colors shadow-lg shadow-blue-600/30">
-                Instalar Aplicación
-              </button>
             </div>
           </div>
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12 pt-8 border-t border-slate-800 text-center text-xs text-slate-500">
