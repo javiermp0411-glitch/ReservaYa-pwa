@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Building2, Utensils, Compass, Layers } from 'lucide-react';
 import { createClient } from '../lib/supabase/server';
 import AccountMenu from '../components/layout/AccountMenu';
+import ServiceWorkerRegistration from '../components/ServiceWorkerRegistration';
 
 export const metadata = {
   title: 'ReservaYa - Hoteles, Restaurantes y más',
@@ -28,6 +29,7 @@ export default async function RootLayout({ children }) {
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
       </head>
       <body className="flex flex-col min-h-screen pb-16 md:pb-0">
+        <ServiceWorkerRegistration />
         {/* Top Navbar */}
         <header className="sticky top-0 z-50 bg-white border-b border-slate-200 shadow-sm">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">

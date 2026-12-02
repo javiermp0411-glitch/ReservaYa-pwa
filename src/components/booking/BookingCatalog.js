@@ -52,6 +52,44 @@ export default function BookingCatalog({ items, category, destination, errorMess
   const [bookingDate, setBookingDate] = useState('');
   const [partySize, setPartySize] = useState(1);
   const [availability, setAvailability] = useState(null);
+  const [isOnline, setIsOnline] = useState(true);
+  const [cachedItems, setCachedItems] = useState(null);
+  const catalogKey = `reservaya-catalog-v1:${category}:${destination.trim().toLowerCase()}`;
+  const displayedItems = errorMessage && cachedItems ? cachedItems : items;
+  const isShowingCachedCatalog = Boolean(errorMessage && cachedItems);
+
+  useEffect(() => {
+    const updateOnlineStatus = () => setIsOnline(navigator.onLine);
+    updateOnlineStatus();
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
+    return () => {
+      window.removeEventListener('online', updateOnlineStatus);
+      window.removeEventListener('offline', updateOnlineStatus);
+    };
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (!errorMessage) {
+        localStorage.setItem(catalogKey, JSON.stringify({
+          savedAt: new Date().toISOString(),
+          items,
+        }));
+        setCachedItems(null);
+        return;
+      }
+
+      const saved = localStorage.getItem(catalogKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed.items)) setCachedItems(parsed.items);
+      }
+    } catch {
+      // The catalog remains usable if browser storage is unavailable or full.
+    }
+  }, [catalogKey, errorMessage, items]);
+
   function selectItem(item) {
     setSelectedItem(item);
     setBookingDate('');
@@ -78,8 +116,9 @@ export default function BookingCatalog({ items, category, destination, errorMess
           <p className="text-sm text-slate-500">
             {destination ? `Resultados para “${destination}”` : 'Selecciona tu opción favorita para consultar disponibilidad y reservar'}
           </p>
-          <p className="text-xs text-emerald-700 flex items-center gap-1.5 mt-2 font-medium">
-            <Database className="w-3.5 h-3.5" /> Catálogo en vivo desde Supabase
+          <p className={`text-xs flex items-center gap-1.5 mt-2 font-medium ${isShowingCachedCatalog || !isOnline ? 'text-amber-700' : 'text-emerald-700'}`}>
+            <Database className="w-3.5 h-3.5" />
+            {isShowingCachedCatalog ? 'Catálogo guardado en este dispositivo' : isOnline ? 'Catálogo en vivo desde Supabase' : 'Sin conexión'}
           </p>
         </div>
 
@@ -100,15 +139,20 @@ export default function BookingCatalog({ items, category, destination, errorMess
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-4">
           <div className="flex justify-between items-center text-sm text-slate-500 px-1">
-            <span>{errorMessage ? 'Catálogo no disponible' : `${items.length} ${items.length === 1 ? 'resultado' : 'resultados'} de Supabase`}</span>
+            <span>{errorMessage && !cachedItems ? 'Catálogo no disponible' : `${displayedItems.length} ${displayedItems.length === 1 ? 'resultado' : 'resultados'}${isShowingCachedCatalog ? ' guardados' : ' de Supabase'}`}</span>
             <span className="flex items-center gap-1 font-medium text-slate-700">
               <Filter className="w-4 h-4" /> Recomendados
             </span>
           </div>
 
-          {errorMessage && (
+          {errorMessage && !cachedItems && (
             <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
               {errorMessage}
+            </div>
+          )}
+          {isShowingCachedCatalog && (
+            <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              Mostrando el último catálogo guardado. Los precios y la disponibilidad pueden haber cambiado.
             </div>
           )}
           {bookingError && (
@@ -117,7 +161,7 @@ export default function BookingCatalog({ items, category, destination, errorMess
             </div>
           )}
 
-          {!errorMessage && items.length === 0 && (
+          {(!errorMessage || cachedItems) && displayedItems.length === 0 && (
             <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
               <Compass className="w-10 h-10 text-slate-300 mx-auto mb-3" />
               <h2 className="font-bold text-slate-800">No encontramos opciones</h2>
@@ -129,7 +173,7 @@ export default function BookingCatalog({ items, category, destination, errorMess
           )}
 
           <div className="space-y-4">
-            {items.map((item) => (
+            {displayedItems.map((item) => (
               <div
                 key={item.id}
                 onClick={() => selectItem(item)}
@@ -170,7 +214,11 @@ export default function BookingCatalog({ items, category, destination, errorMess
               <Calendar className="w-5 h-5 text-blue-600" /> Resumen de Reserva
             </h3>
 
-            {selectedItem ? (
+            {selectedItem && (!isOnline || isShowingCachedCatalog) ? (
+              <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                Puedes consultar este elemento guardado, pero necesitas datos actuales y conexión para verificar disponibilidad y completar una reserva.
+              </div>
+            ) : selectedItem ? (
                 <form action={createReservation} className="space-y-4">
                   <input type="hidden" name="bookable_item_id" value={selectedItem.id} />
                   <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-100 space-y-1">

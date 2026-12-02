@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#2563eb" />
+    <title>Sin conexión | ReservaYa</title>
+    <style>
+      body {
+        min-height: 100vh;
+        margin: 0;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        box-sizing: border-box;
+        color: #1e293b;
+        background: #f8fafc;
+        font-family: system-ui, sans-serif;
+        text-align: center;
+      }
+      main { max-width: 28rem; }
+      h1 { color: #1d4ed8; }
+      a { color: #1d4ed8; }
+      .catalog { margin-top: 2rem; text-align: left; }
+      .catalog h2 { font-size: 1.1rem; }
+      .item {
+        margin: 0.75rem 0;
+        padding: 1rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 1rem;
+        background: white;
+      }
+      .item h3 { margin: 0 0 0.35rem; }
+      .item p { margin: 0.25rem 0; color: #475569; font-size: 0.9rem; }
+      .muted { color: #64748b; font-size: 0.85rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Estás sin conexión</h1>
+      <p>Consulta el último catálogo guardado en este dispositivo. Los precios y la disponibilidad pueden haber cambiado.</p>
+      <p><a href="/">Intentar de nuevo cuando tengas conexión</a></p>
+      <section class="catalog" aria-live="polite">
+        <h2>Catálogo guardado</h2>
+        <div id="saved-catalog" class="muted">Buscando datos guardados…</div>
+      </section>
+    </main>
+    <script>
+      const container = document.getElementById('saved-catalog');
+      try {
+        const entries = Object.keys(localStorage)
+          .filter((key) => key.startsWith('reservaya-catalog-v1:'))
+          .map((key) => {
+            try {
+              return JSON.parse(localStorage.getItem(key));
+            } catch {
+              return null;
+            }
+          })
+          .filter((entry) => Array.isArray(entry?.items))
+          .sort((a, b) => new Date(b.savedAt) - new Date(a.savedAt));
+        const items = [...new Map(entries.flatMap((entry) => entry.items).map((item) => [item.id, item])).values()];
+
+        if (items.length === 0) {
+          container.textContent = 'Aún no hay catálogo guardado. Conéctate a internet y visita una categoría para guardarla.';
+        } else {
+          container.replaceChildren();
+          items.forEach((item) => {
+            const card = document.createElement('article');
+            card.className = 'item';
+            const title = document.createElement('h3');
+            title.textContent = item.name || 'Establecimiento';
+            const location = document.createElement('p');
+            location.textContent = item.location || '';
+            const description = document.createElement('p');
+            description.textContent = item.desc || '';
+            const price = document.createElement('p');
+            price.textContent = [item.offerName, item.price].filter(Boolean).join(' · ');
+            card.append(title, location, description, price);
+            container.append(card);
+          });
+        }
+      } catch {
+        container.textContent = 'No se pudo leer el catálogo guardado en este dispositivo.';
+      }
+    </script>
+  </body>
+</html>
